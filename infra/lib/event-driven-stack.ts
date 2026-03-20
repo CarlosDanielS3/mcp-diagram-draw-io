@@ -5,6 +5,7 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as snsSubscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import * as lambda from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as path from "path";
@@ -70,14 +71,13 @@ export class EventDrivenStack extends cdk.Stack {
     });
 
     // --- Processor Lambda (SQS → Lambda → SNS) ---
-    const processorFn = new lambda.Function(this, "ProcessorFn", {
+    const processorFn = new NodejsFunction(this, "ProcessorFn", {
       functionName: "event-processor",
       runtime: lambda.Runtime.NODEJS_20_X,
-      handler: "index.handler",
-      code: lambda.Code.fromAsset(
-        path.join(__dirname, "..", "lambda", "processor")
-      ),
+      entry: path.join(__dirname, "..", "lambda", "processor", "index.ts"),
+      handler: "handler",
       timeout: cdk.Duration.seconds(15),
+      bundling: { forceDockerBundling: false },
       environment: {
         TOPIC_ARN: eventTopic.topicArn,
       },
@@ -105,14 +105,13 @@ export class EventDrivenStack extends cdk.Stack {
     );
 
     // --- Notification Lambda (SQS → Lambda) ---
-    const notifierFn = new lambda.Function(this, "NotifierFn", {
+    const notifierFn = new NodejsFunction(this, "NotifierFn", {
       functionName: "event-notifier",
       runtime: lambda.Runtime.NODEJS_20_X,
-      handler: "index.handler",
-      code: lambda.Code.fromAsset(
-        path.join(__dirname, "..", "lambda", "notifier")
-      ),
+      entry: path.join(__dirname, "..", "lambda", "notifier", "index.ts"),
+      handler: "handler",
       timeout: cdk.Duration.seconds(15),
+      bundling: { forceDockerBundling: false },
     });
 
     notifierFn.addEventSource(
